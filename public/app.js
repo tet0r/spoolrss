@@ -252,7 +252,9 @@ function renderNav() {
 
   let html = navItem({ icon: '<span class="glyph">☰</span>', label: 'All articles', count: S.totals.unread, scope: { type: 'all' } });
   html += navItem({ icon: '<span class="glyph">★</span>', label: 'Starred', count: S.totals.starred, scope: { type: 'starred' } });
-  html += `<div class="nav-section" data-drop-folder="">Subscriptions</div>`;
+  html += `<div class="nav-section" data-drop-folder=""><span>Subscriptions</span>${S.feeds.length
+    ? `<button type="button" class="section-btn" data-refresh-all title="Refresh all feeds (r)" aria-label="Refresh all feeds"><span class="ico${refreshing ? ' spin' : ''}" aria-hidden="true">⟳</span></button>`
+    : ''}</div>`;
 
   for (const folder of S.folders) {
     const feeds = S.feeds.filter((f) => f.folder_id === folder.id);
@@ -301,6 +303,11 @@ $('#nav').addEventListener('click', (e) => {
     S.collapsed.has(id) ? S.collapsed.delete(id) : S.collapsed.add(id);
     store.set('collapsed', [...S.collapsed]);
     renderNav();
+    return;
+  }
+  if (e.target.closest('[data-refresh-all]')) {
+    e.stopPropagation();
+    refresh();
     return;
   }
   const more = e.target.closest('[data-menu]');
@@ -395,6 +402,12 @@ function openEntityMenu({ type, id }, rect) {
     const folder = folderById(id);
     items.push(
       { text: 'Mark all as read', run: () => markAllRead({ folder: id }) },
+      { text: 'Refresh folder', run: async () => {
+        toast(`Refreshing “${folder.name}”…`);
+        const r = await post('/api/refresh', { folder: id });
+        toast(`${r.added} new article${r.added === 1 ? '' : 's'} in “${folder.name}”`);
+        await reloadAll({ keepSelection: true });
+      } },
       { text: 'Rename…', run: async () => {
         const name = prompt('Folder name', folder.name);
         if (name?.trim()) { await patch(`/api/folders/${id}`, { name: name.trim() }); await loadState(); }
@@ -900,8 +913,11 @@ $('#markAllBtn').addEventListener('click', () => {
 // ---------------------------------------------------------------- refresh
 
 let pollTimer;
+let refreshing = false;
 function setRefreshing(on) {
+  refreshing = on;
   $('#refreshBtn .ico').classList.toggle('spin', on);
+  $('#nav [data-refresh-all] .ico')?.classList.toggle('spin', on);
   clearTimeout(pollTimer);
   if (on) {
     pollTimer = setTimeout(async () => {

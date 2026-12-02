@@ -214,8 +214,16 @@ const routes = [
   }],
 
   ['POST', /^\/api\/refresh$/, async (req) => {
-    const { feed } = await json(req);
+    const { feed, folder } = await json(req);
     if (feed) return { added: await refreshAll(Number(feed)) };
+    if (folder) {
+      // A folder's feeds, a few at a time, like a full refresh.
+      const ids = db.prepare('SELECT id FROM feeds WHERE folder_id = ?').all(Number(folder)).map((f) => f.id);
+      let added = 0;
+      const worker = async () => { while (ids.length) added += await refreshAll(ids.shift()); };
+      await Promise.all(Array.from({ length: 4 }, worker));
+      return { added };
+    }
     refreshAll().catch(() => {});
     return { started: true };
   }],

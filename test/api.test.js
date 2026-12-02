@@ -305,3 +305,10 @@ test('pages open from before the rename still send changes (X-Feedster)', async 
   const none = await fetch(`${BASE}/api/articles/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{"read":true}' });
   assert.equal(none.status, 403);
 });
+
+test('a folder refreshes all its feeds at once', async () => {
+  const r = await web('/api/refresh', { method: 'POST', body: JSON.stringify({ folder: 1 }) });
+  assert.equal(typeof r.added, 'number');
+  const empty = await web('/api/refresh', { method: 'POST', body: JSON.stringify({ folder: 999 }) });
+  assert.equal(empty.added, 0);
+});

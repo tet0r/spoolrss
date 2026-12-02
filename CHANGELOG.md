@@ -4,6 +4,12 @@ All notable changes to SpoolRSS (called Feedster before 2.0.0) are listed here, 
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-02
+
+### Added
+
+- A refresh button on the **Subscriptions** heading refreshes all your feeds at once, and each folder's menu has **Refresh folder**.
+
 ## [2.1.2] - 2026-11-14
 
 ### Security
