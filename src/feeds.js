@@ -407,17 +407,30 @@ export async function refreshFeed(feed) {
 }
 
 let refreshing = null;
+let retryingAll = false;
 
-/** Refresh every feed (or one), a few at a time. Concurrent callers share the same run. */
-export function refreshAll(feedId = null) {
+/**
+ * Refresh every feed (or one), a few at a time. Concurrent callers share the same run.
+ * Scheduled refreshes leave feeds that are backing off after failures alone; a refresh the
+ * user asks for (`retryFailing`) tries them again too, like refreshing one feed does.
+ */
+export function refreshAll(feedId = null, { retryFailing = false } = {}) {
   if (feedId) {
     const feed = db.prepare('SELECT * FROM feeds WHERE id = ?').get(feedId);
     return feed ? refreshFeed(feed) : Promise.resolve(0);
   }
-  if (refreshing) return refreshing;
+  if (refreshing) {
+    if (!retryFailing || retryingAll) return refreshing;
+    // The run underway skips failing feeds, so retry those once it's done.
+    return refreshing.then((added) => refreshAll(null, { retryFailing: 'only' }).then((more) => added + more));
+  }
+  retryingAll = Boolean(retryFailing);
   refreshing = (async () => {
-    // Feeds that are backing off after failures wait their turn (a manual refresh of one feed doesn't).
-    const queue = db.prepare('SELECT * FROM feeds WHERE next_fetch_at IS NULL OR next_fetch_at <= ?').all(Date.now());
+    const queue = retryFailing === 'only'
+      ? db.prepare('SELECT * FROM feeds WHERE last_error IS NOT NULL').all()
+      : retryFailing
+        ? db.prepare('SELECT * FROM feeds').all()
+        : db.prepare('SELECT * FROM feeds WHERE next_fetch_at IS NULL OR next_fetch_at <= ?').all(Date.now());
     let added = 0;
     const worker = async () => {
       while (queue.length) added += await refreshFeed(queue.shift());
@@ -425,7 +438,7 @@ export function refreshAll(feedId = null) {
     await Promise.all(Array.from({ length: 6 }, worker));
     pruneOld();
     return added;
-  })().finally(() => { refreshing = null; });
+  })().finally(() => { refreshing = null; retryingAll = false; });
   return refreshing;
 }
 

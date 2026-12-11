@@ -4,6 +4,12 @@ All notable changes to SpoolRSS (called Feedster before 2.0.0) are listed here, 
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-10
+
+### Fixed
+
+- Refreshing all feeds yourself (a refresh button or **r**) now tries feeds showing an error again straight away, so errors such as "fetch failed" clear once the site is back. Scheduled refreshes still give failing feeds a rest before trying them again.
+
 ## [2.2.0] - 2026-12-02
 
 ### Added

@@ -48,6 +48,28 @@ test('scheduled refreshes leave a backing-off feed alone', async () => {
   assert.equal(hits, 0);
 });
 
+test('refreshing everything by hand retries failing feeds and clears their errors', async () => {
+  hits = 0;
+  mode = 'ok';
+  await refreshAll(null, { retryFailing: true });
+  assert.equal(hits, 1);
+  assert.equal(feed().last_error, null);
+  assert.equal(feed().next_fetch_at, null);
+});
+
+test('a refresh by hand during a scheduled one still retries failing feeds', async () => {
+  mode = 'broken';
+  await refreshFeed(feed());
+  assert.equal(feed().last_error, 'HTTP 500');
+  hits = 0;
+  mode = 'ok';
+  const scheduled = refreshAll();
+  await refreshAll(null, { retryFailing: true });
+  await scheduled;
+  assert.equal(hits, 1);
+  assert.equal(feed().last_error, null);
+});
+
 test("a site's Retry-After is honored", async () => {
   mode = 'limited';
   db.prepare('UPDATE feeds SET fail_count = 0 WHERE id = 7001').run();

@@ -224,7 +224,8 @@ const routes = [
       await Promise.all(Array.from({ length: 4 }, worker));
       return { added };
     }
-    refreshAll().catch(() => {});
+    // Asked for by the user, so feeds showing an error are tried again too.
+    refreshAll(null, { retryFailing: true }).catch(() => {});
     return { started: true };
   }],
 
